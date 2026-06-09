@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heartbeat – Sales Organigramm</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #0d0d0d;
+  color: #f0f0f0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+header {
+  padding: 14px 24px;
+  border-bottom: 1px solid #1e1e1e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0d0d0d;
+  flex-shrink: 0;
+}
+
+header h1 { font-size: 16px; font-weight: 600; color: #fff; }
+
+.view-tabs {
+  display: flex;
+  gap: 3px;
+  background: #111;
+  border: 1px solid #222;
+  border-radius: 7px;
+  padding: 3px;
+}
+
+.view-tab {
+  padding: 5px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  color: #555;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.view-tab.active { background: #FF5A1F; color: #fff; }
+
+.toolbar {
+  display: flex;
+  gap: 7px;
+  padding: 10px 24px;
+  border-bottom: 1px solid #1a1a1a;
+  background: #0f0f0f;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #2a2a2a;
+  background: #1a1a1a;
+  color: #ccc;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn:hover { background: #242424; color: #fff; }
+.btn.primary { background: #FF5A1F; border-color: #FF5A1F; color: #fff; }
+.btn.primary:hover { background: #e64e17; }
+.btn.active-mode { background: #0a1a0a; border-color: #2ecc71; color: #2ecc71; }
+
+.assign-hint {
+  background: #0f1a0f;
+  border: 1px solid #1e3a1e;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #666;
+  display: none;
+}
+.assign-hint b { color: #2ecc71; }
+
+/* ===== LIST VIEW ===== */
+#list-view {
+  padding: 28px 24px 80px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.layer { margin-bottom: 36px; }
+
+.layer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.layer-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #444;
+}
+
+.layer-count { font-size: 10px; color: #333; }
+.nodes { display: flex; flex-wrap: wrap; gap: 9px; }
+
+.node {
+  background: #141414;
+  border: 1px solid #1e1e1e;
+  border-radius: 8px;
+  padding: 11px 14px;
+  min-width: 150px;
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+  user-select: none;
+}
+
+.node:hover { border-color: #2a2a2a; background: #1a1a1a; }
+.node.selected { border-color: #FF5A1F; background: #1a0f0a; }
+.node.highlighted { border-color: #2ecc71; background: #0a160e; }
+.node.dimmed { opacity: 0.25; }
+
+.node-role { font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+.node-name { font-size: 13px; font-weight: 500; color: #f0f0f0; }
+.node-name input {
+  background: transparent; border: none; border-bottom: 1px solid #444;
+  color: #f0f0f0; font-size: 13px; font-weight: 500; width: 100%; outline: none; padding: 1px 0;
+}
+
+.node-links { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.node-link { font-size: 10px; color: #444; }
+.node-link span { color: #FF5A1F; font-weight: 500; }
+.node-link.from span { color: #9b59b6; }
+
+.node-actions { position: absolute; top: 6px; right: 6px; display: none; gap: 3px; }
+.node:hover .node-actions { display: flex; }
+
+.node-action-btn {
+  width: 19px; height: 19px; border-radius: 3px; border: 1px solid #2a2a2a;
+  background: #111; color: #777; font-size: 10px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all 0.1s;
+}
+.node-action-btn:hover { background: #222; color: #fff; }
+.node-action-btn.del:hover { border-color: #c0392b; color: #e74c3c; background: #1a0808; }
+
+.role-cold-caller .node-role { color: #e67e22; }
+.role-junior-setter .node-role { color: #9b59b6; }
+.role-setter .node-role { color: #3498db; }
+.role-closer .node-role { color: #2ecc71; }
+.role-account-manager .node-role { color: #e74c3c; }
+
+/* ===== TREE VIEW ===== */
+#tree-view {
+  flex: 1;
+  overflow: auto;
+  display: none;
+  position: relative;
+}
+
+#tree-canvas {
+  position: relative;
+  /* sized by JS */
+}
+
+#tree-svg {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.t-node {
+  position: absolute;
+  background: #141414;
+  border: 1px solid #1e1e1e;
+  border-radius: 8px;
+  padding: 10px 13px;
+  width: 148px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  user-select: none;
+}
+.t-node:hover { border-color: #2a2a2a; background: #1c1c1c; }
+.t-node.selected { border-color: #FF5A1F !important; background: #1a0f0a; }
+.t-node.connected { border-color: #2ecc71 !important; background: #0a160e; }
+
+.t-role { font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 3px; }
+.t-name { font-size: 12px; font-weight: 500; color: #f0f0f0; line-height: 1.3; }
+
+/* column headers */
+.col-header {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #333;
+  top: 14px;
+}
+
+/* info bar */
+.info-bar {
+  padding: 9px 24px;
+  background: #0a0a0a;
+  border-top: 1px solid #1a1a1a;
+  font-size: 11px;
+  color: #444;
+  flex-shrink: 0;
+}
+.info-bar b { color: #FF5A1F; }
+
+/* Modal */
+.modal-backdrop {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.8); z-index: 300;
+  align-items: center; justify-content: center;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: #141414; border: 1px solid #2a2a2a; border-radius: 11px;
+  padding: 24px; width: 380px; max-width: 92vw;
+}
+.modal h2 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+.form-group { margin-bottom: 13px; }
+.form-group label { display: block; font-size: 11px; color: #666; margin-bottom: 4px; }
+.form-group input, .form-group select {
+  width: 100%; background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 6px;
+  color: #f0f0f0; padding: 8px 10px; font-size: 13px; outline: none;
+}
+.form-group input:focus, .form-group select:focus { border-color: #FF5A1F; }
+.form-group select option { background: #1a1a1a; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Heartbeat – Sales Team</h1>
+  <div class="view-tabs">
+    <button class="view-tab active" id="tab-list" onclick="switchView('list')">Liste</button>
+    <button class="view-tab" id="tab-tree" onclick="switchView('tree')">Organigramm</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <button class="btn primary" onclick="openAddModal()">+ Person</button>
+  <button class="btn" id="assign-btn" onclick="startAssign()">🔗 Zuordnung erstellen</button>
+  <button class="btn active-mode" id="cancel-btn" style="display:none" onclick="cancelAssign()">✕ Abbrechen</button>
+  <button class="btn" onclick="removeSelected()">✂️ Zuordnungen trennen</button>
+  <button class="btn" onclick="clearAll()">Alle löschen</button>
+  <button class="btn" onclick="exportData()">💾 Export</button>
+  <button class="btn" onclick="importData()">📂 Import</button>
+  <div class="assign-hint" id="assign-hint">
+    <span id="hint-text">Klick auf den <b>VON</b>-Node, dann auf den <b>ZU</b>-Node</span>
+  </div>
+</div>
+
+<div id="list-view">
+  <div class="layer"><div class="layer-header"><div class="layer-label">Cold Caller</div><div class="layer-count" id="count-cold-caller"></div></div><div class="nodes" id="layer-cold-caller"></div></div>
+  <div class="layer"><div class="layer-header"><div class="layer-label">Junior Setter</div><div class="layer-count" id="count-junior-setter"></div></div><div class="nodes" id="layer-junior-setter"></div></div>
+  <div class="layer"><div class="layer-header"><div class="layer-label">Setter</div><div class="layer-count" id="count-setter"></div></div><div class="nodes" id="layer-setter"></div></div>
+  <div class="layer"><div class="layer-header"><div class="layer-label">Closer</div><div class="layer-count" id="count-closer"></div></div><div class="nodes" id="layer-closer"></div></div>
+  <div class="layer"><div class="layer-header"><div class="layer-label">Account Manager</div><div class="layer-count" id="count-account-manager"></div></div><div class="nodes" id="layer-account-manager"></div></div>
+</div>
+
+<div id="tree-view">
+  <div id="tree-canvas">
+    <svg id="tree-svg"></svg>
+  </div>
+</div>
+
+<div class="info-bar" id="info-bar">Bereit · <b>Heartbeat Organigramm</b></div>
+
+<div class="modal-backdrop" id="add-modal">
+  <div class="modal">
+    <h2>Person hinzufügen</h2>
+    <div class="form-group"><label>Name</label><input type="text" id="add-name" placeholder="Vorname Nachname" /></div>
+    <div class="form-group"><label>Rolle</label>
+      <select id="add-role">
+        <option value="cold-caller">Cold Caller</option>
+        <option value="junior-setter">Junior Setter</option>
+        <option value="setter">Setter</option>
+        <option value="closer">Closer</option>
+        <option value="account-manager">Account Manager</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAddModal()">Abbrechen</button>
+      <button class="btn primary" onclick="addPerson()">Hinzufügen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ROLES = { 'cold-caller':'Cold Caller','junior-setter':'Junior Setter','setter':'Setter','closer':'Closer','account-manager':'Account Manager' };
+const ROLE_ORDER = ['cold-caller','junior-setter','setter','closer','account-manager'];
+const ROLE_COLOR = { 'cold-caller':'#e67e22','junior-setter':'#9b59b6','setter':'#3498db','closer':'#2ecc71','account-manager':'#e74c3c' };
+
+let people = [{"id":"js1","name":"Ansgar Voigt","role":"junior-setter"},{"id":"js2","name":"Ben Pfuhl","role":"junior-setter"},{"id":"s2","name":"Cham Sourzac","role":"setter"},{"id":"cl1","name":"Alexander Weyrauch","role":"closer"},{"id":"cl2","name":"Can Agirman","role":"closer"},{"id":"a1781017956436","name":"Christian Kobus","role":"account-manager"},{"id":"c1781017971393","name":"Dario Villiger","role":"cold-caller"},{"id":"a1781017980561","name":"Darius Reymann","role":"account-manager"},{"id":"c1781017998586","name":"Dominik Gromadies","role":"closer"},{"id":"c1781018003661","name":"Dominik Schlößer","role":"closer"},{"id":"j1781018010956","name":"Dorothe Baierer","role":"junior-setter"},{"id":"a1781018026856","name":"Felix Wolf","role":"account-manager"},{"id":"a1781018031386","name":"Ferhat Zerey","role":"account-manager"},{"id":"s1781018038869","name":"Flavio Aliu","role":"setter"},{"id":"c1781018047444","name":"Florian Drieling","role":"cold-caller"},{"id":"a1781018068028","name":"Hakan Erbay","role":"account-manager"},{"id":"a1781018076243","name":"Johannes Moser","role":"account-manager"},{"id":"a1781018088810","name":"Manuel Jost","role":"account-manager"},{"id":"c1781018102755","name":"Manuel Vietz","role":"closer"},{"id":"a1781018111989","name":"Niklas Schuster","role":"account-manager"},{"id":"s1781018117972","name":"Pablo Pico","role":"setter"},{"id":"j1781018125422","name":"Pascal Peters","role":"junior-setter"},{"id":"s1781018133547","name":"Peer Retzlaff","role":"setter"},{"id":"a1781018148717","name":"Philipp Jung","role":"account-manager"},{"id":"a1781018158326","name":"Philipp Endreß","role":"account-manager"},{"id":"a1781018164768","name":"Ramón Hofmann","role":"account-manager"},{"id":"j1781018170571","name":"Robert Marek","role":"junior-setter"},{"id":"a1781018177792","name":"Ruben Oosting","role":"account-manager"},{"id":"j1781018184630","name":"Simon Tenberge","role":"junior-setter"},{"id":"a1781018200809","name":"Sven Heinig","role":"account-manager"},{"id":"j1781018209809","name":"Tim Rupprecht","role":"junior-setter"},{"id":"a1781018228084","name":"Tobias Hoefer","role":"account-manager"},{"id":"s1781018234042","name":"Yannis Ebner","role":"setter"}];
+let assignments = [];
+
+let currentView = 'list';
+let assignMode = false;
+let assignFrom = null;
+let selectedNode = null;
+
+// Layout constants
+const NODE_W = 148;
+const NODE_H = 54;
+const COL_GAP = 90;  // horizontal gap between columns
+const ROW_GAP = 14;  // vertical gap between nodes
+const PAD_TOP = 50;
+const PAD_LEFT = 24;
+
+function save() { localStorage.setItem('hb-org-v3', JSON.stringify({ people, assignments })); }
+function load() {
+  const d = localStorage.getItem('hb-org-v3');
+  if (d) { const p = JSON.parse(d); people = p.people; assignments = Array.isArray(p.assignments) ? p.assignments : []; }
+}
+
+function getTargets(id) { return assignments.filter(a => a.from === id).map(a => a.to); }
+function getSources(id) { return assignments.filter(a => a.to === id).map(a => a.from); }
+function personById(id) { return people.find(p => p.id === id); }
+
+// ===== TREE LAYOUT =====
+// Horizontal: columns = roles left→right, rows = nodes sorted by connections
+
+function computeLayout() {
+  // For each role column, order nodes so connected ones are vertically close to their partners
+  const cols = {}; // role -> [id, ...]
+  ROLE_ORDER.forEach(r => { cols[r] = people.filter(p => p.role === r).map(p => p.id); });
+
+  // Simple heuristic: for each column after first, sort by the average row index of their sources in previous col
+  for (let ci = 1; ci < ROLE_ORDER.length; ci++) {
+    const role = ROLE_ORDER[ci];
+    const prevRole = ROLE_ORDER[ci - 1];
+    const prevCol = cols[prevRole];
+
+    cols[role].sort((a, b) => {
+      const avgRow = id => {
+        const srcs = getSources(id).filter(s => {
+          const p = personById(s); return p && p.role === prevRole;
+        });
+        if (!srcs.length) return 9999;
+        return srcs.reduce((sum, s) => sum + prevCol.indexOf(s), 0) / srcs.length;
+      };
+      return avgRow(a) - avgRow(b);
+    });
+  }
+
+  // Compute pixel positions
+  const positions = {}; // id -> {x, y}
+  const colX = {};
+
+  ROLE_ORDER.forEach((role, ci) => {
+    colX[role] = PAD_LEFT + ci * (NODE_W + COL_GAP);
+    cols[role].forEach((id, ri) => {
+      positions[id] = {
+        x: colX[role],
+        y: PAD_TOP + ri * (NODE_H + ROW_GAP)
+      };
+    });
+  });
+
+  return { positions, colX };
+}
+
+function renderTree() {
+  const canvas = document.getElementById('tree-canvas');
+  const svg = document.getElementById('tree-svg');
+
+  // Remove old nodes but keep svg
+  Array.from(canvas.children).forEach(c => { if (c !== svg) c.remove(); });
+  svg.innerHTML = '';
+
+  const { positions, colX } = computeLayout();
+
+  // Canvas size
+  const maxX = Math.max(...Object.values(positions).map(p => p.x)) + NODE_W + PAD_LEFT;
+  const maxY = Math.max(...Object.values(positions).map(p => p.y)) + NODE_H + 40;
+  canvas.style.width = maxX + 'px';
+  canvas.style.height = maxY + 'px';
+  svg.setAttribute('width', maxX);
+  svg.setAttribute('height', maxY);
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+
+  // Column headers
+  ROLE_ORDER.forEach(role => {
+    if (!people.some(p => p.role === role)) return;
+    const hdr = document.createElement('div');
+    hdr.className = 'col-header';
+    hdr.style.left = colX[role] + 'px';
+    hdr.style.color = ROLE_COLOR[role];
+    hdr.textContent = ROLES[role];
+    canvas.appendChild(hdr);
+  });
+
+  // Draw lines first (behind nodes)
+  assignments.forEach(a => {
+    const fp = positions[a.from], tp = positions[a.to];
+    if (!fp || !tp) return;
+
+    const isSelected = selectedNode && (a.from === selectedNode || a.to === selectedNode);
+
+    const x1 = fp.x + NODE_W;
+    const y1 = fp.y + NODE_H / 2;
+    const x2 = tp.x;
+    const y2 = tp.y + NODE_H / 2;
+    const cx = (x1 + x2) / 2;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}`);
+    path.setAttribute('stroke', isSelected ? '#FF5A1F' : '#2a2a2a');
+    path.setAttribute('stroke-width', isSelected ? '2' : '1.5');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('opacity', isSelected ? '1' : '0.7');
+    svg.appendChild(path);
+
+    // Arrow dot at target
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', x2);
+    dot.setAttribute('cy', y2);
+    dot.setAttribute('r', '3');
+    dot.setAttribute('fill', isSelected ? '#FF5A1F' : '#333');
+    svg.appendChild(dot);
+  });
+
+  // Render nodes
+  people.forEach(p => {
+    const pos = positions[p.id];
+    if (!pos) return;
+
+    const div = document.createElement('div');
+    div.className = `t-node role-${p.role}`;
+    div.dataset.id = p.id;
+    div.style.left = pos.x + 'px';
+    div.style.top = pos.y + 'px';
+
+    if (selectedNode === p.id) div.classList.add('selected');
+    else if (selectedNode) {
+      const t = getTargets(selectedNode), s = getSources(selectedNode);
+      if (t.includes(p.id) || s.includes(p.id)) div.classList.add('connected');
+    }
+
+    if (assignMode && assignFrom === p.id) div.classList.add('selected');
+
+    div.innerHTML = `
+      <div class="t-role" style="color:${ROLE_COLOR[p.role]}">${ROLES[p.role]}</div>
+      <div class="t-name">${p.name}</div>
+    `;
+    div.addEventListener('click', () => handleClick(p.id));
+    canvas.appendChild(div);
+  });
+
+  updateInfoBar();
+  save();
+}
+
+// ===== LIST VIEW =====
+function renderList() {
+  ROLE_ORDER.forEach(role => {
+    const container = document.getElementById('layer-' + role);
+    const count = document.getElementById('count-' + role);
+    const filtered = people.filter(p => p.role === role);
+    count.textContent = filtered.length + ' Personen';
+    container.innerHTML = '';
+    filtered.forEach(p => container.appendChild(createListNode(p)));
+  });
+  updateInfoBar();
+  save();
+}
+
+function createListNode(p) {
+  const div = document.createElement('div');
+  div.className = `node role-${p.role}`;
+  div.dataset.id = p.id;
+  if (selectedNode === p.id) div.classList.add('selected');
+  else if (selectedNode) {
+    const t = getTargets(selectedNode), s = getSources(selectedNode);
+    if (t.includes(p.id) || s.includes(p.id)) div.classList.add('highlighted');
+    else div.classList.add('dimmed');
+  }
+  if (assignMode && assignFrom === p.id) div.classList.add('selected');
+
+  const targets = getTargets(p.id).map(id => personById(id)).filter(Boolean);
+  const sources = getSources(p.id).map(id => personById(id)).filter(Boolean);
+
+  div.innerHTML = `
+    <div class="node-role">${ROLES[p.role]}</div>
+    <div class="node-name" id="name-${p.id}">${p.name}</div>
+    <div class="node-links">
+      ${targets.map(t => `<div class="node-link">→ <span>${t.name}</span></div>`).join('')}
+      ${sources.map(s => `<div class="node-link from">← <span>${s.name}</span></div>`).join('')}
+    </div>
+    <div class="node-actions">
+      <div class="node-action-btn" onclick="event.stopPropagation();editName('${p.id}')" title="Umbenennen">✏️</div>
+      <div class="node-action-btn del" onclick="event.stopPropagation();deletePerson('${p.id}')" title="Löschen">✕</div>
+    </div>
+  `;
+  div.addEventListener('click', () => handleClick(p.id));
+  return div;
+}
+
+// ===== INTERACTION =====
+function handleClick(id) {
+  if (assignMode) {
+    if (!assignFrom) {
+      assignFrom = id;
+      document.getElementById('hint-text').innerHTML = `<b>${personById(id).name}</b> gewählt → jetzt Ziel anklicken`;
+      render();
+    } else if (id !== assignFrom) {
+      if (!assignments.find(a => a.from === assignFrom && a.to === id)) {
+        assignments.push({ from: assignFrom, to: id });
+      }
+      cancelAssign();
+    }
+    return;
+  }
+  selectedNode = selectedNode === id ? null : id;
+  render();
+}
+
+function startAssign() {
+  assignMode = true; assignFrom = null;
+  document.getElementById('assign-btn').style.display = 'none';
+  document.getElementById('cancel-btn').style.display = 'inline-block';
+  document.getElementById('assign-hint').style.display = 'block';
+  document.getElementById('hint-text').innerHTML = 'Klick auf den <b>VON</b>-Node, dann auf den <b>ZU</b>-Node';
+  render();
+}
+
+function cancelAssign() {
+  assignMode = false; assignFrom = null;
+  document.getElementById('assign-btn').style.display = 'inline-block';
+  document.getElementById('cancel-btn').style.display = 'none';
+  document.getElementById('assign-hint').style.display = 'none';
+  render();
+}
+
+function removeSelected() {
+  if (!selectedNode) { alert('Erst einen Node auswählen.'); return; }
+  assignments = assignments.filter(a => a.from !== selectedNode && a.to !== selectedNode);
+  render();
+}
+
+function clearAll() {
+  if (confirm('Alle Zuordnungen wirklich löschen?')) { assignments = []; render(); }
+}
+
+function editName(id) {
+  const p = personById(id);
+  if (!p) return;
+  const el = document.getElementById('name-' + id);
+  if (!el) return;
+  el.innerHTML = `<input type="text" value="${p.name}" onblur="saveName('${id}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
+  el.querySelector('input').focus();
+}
+
+function saveName(id, val) {
+  const p = personById(id);
+  if (p && val.trim()) p.name = val.trim();
+  render();
+}
+
+function deletePerson(id) {
+  if (!confirm('Person wirklich löschen?')) return;
+  people = people.filter(p => p.id !== id);
+  assignments = assignments.filter(a => a.from !== id && a.to !== id);
+  if (selectedNode === id) selectedNode = null;
+  render();
+}
+
+function openAddModal() {
+  document.getElementById('add-modal').classList.add('open');
+  setTimeout(() => document.getElementById('add-name').focus(), 50);
+}
+
+function closeAddModal() {
+  document.getElementById('add-modal').classList.remove('open');
+  document.getElementById('add-name').value = '';
+}
+
+function addPerson() {
+  const name = document.getElementById('add-name').value.trim();
+  const role = document.getElementById('add-role').value;
+  if (!name) { document.getElementById('add-name').focus(); return; }
+  people.push({ id: role.charAt(0) + Date.now(), name, role });
+  closeAddModal();
+  render();
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ people, assignments }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'Heartbeat_Sales_Org_Chart.json'; a.click();
+}
+
+function importData() {
+  const input = document.createElement('input'); input.type = 'file'; input.accept = '.json';
+  input.onchange = e => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        people = d.people;
+        assignments = Array.isArray(d.assignments) ? d.assignments : [];
+        render();
+      } catch { alert('Ungültige Datei'); }
+    };
+    reader.readAsText(e.target.files[0]);
+  };
+  input.click();
+}
+
+function updateInfoBar() {
+  if (selectedNode) {
+    const p = personById(selectedNode);
+    if (!p) return;
+    const targets = getTargets(selectedNode).map(id => personById(id)).filter(Boolean);
+    const sources = getSources(selectedNode).map(id => personById(id)).filter(Boolean);
+    let txt = `<b>${p.name}</b> (${ROLES[p.role]})`;
+    if (targets.length) txt += ` · → ${targets.map(x => `<b>${x.name}</b>`).join(', ')}`;
+    if (sources.length) txt += ` · ← ${sources.map(x => `<b style="color:#9b59b6">${x.name}</b>`).join(', ')}`;
+    document.getElementById('info-bar').innerHTML = txt;
+  } else {
+    document.getElementById('info-bar').innerHTML = `${people.length} Personen · ${assignments.length} Zuordnungen · <b>Heartbeat Organigramm</b>`;
+  }
+}
+
+function switchView(v) {
+  currentView = v;
+  document.getElementById('tab-list').classList.toggle('active', v === 'list');
+  document.getElementById('tab-tree').classList.toggle('active', v === 'tree');
+  document.getElementById('list-view').style.display = v === 'list' ? 'block' : 'none';
+  document.getElementById('tree-view').style.display = v === 'tree' ? 'block' : 'none';
+  render();
+}
+
+function render() {
+  if (currentView === 'list') renderList();
+  else renderTree();
+}
+
+document.getElementById('add-modal').addEventListener('click', function(e) { if (e.target === this) closeAddModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { cancelAssign(); closeAddModal(); } });
+
+load();
+render();
+</script>
+</body>
+</html>

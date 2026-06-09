@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heartbeat – Sales Organigramm</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: #0d0d0d;
+    color: #f0f0f0;
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 24px 32px;
+    border-bottom: 1px solid #1e1e1e;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: #0d0d0d;
+    z-index: 100;
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    color: #fff;
+  }
+
+  header span {
+    font-size: 12px;
+    color: #555;
+    font-weight: 400;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    padding: 16px 32px;
+    border-bottom: 1px solid #1a1a1a;
+    background: #0f0f0f;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid #2a2a2a;
+    background: #1a1a1a;
+    color: #ccc;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: #242424; color: #fff; border-color: #333; }
+  .btn.primary { background: #FF5A1F; border-color: #FF5A1F; color: #fff; }
+  .btn.primary:hover { background: #e64e17; }
+  .btn.danger { background: transparent; border-color: #c0392b; color: #e74c3c; }
+  .btn.danger:hover { background: #1a0808; }
+
+  .canvas {
+    padding: 40px 32px;
+    overflow-x: auto;
+  }
+
+  .layer {
+    margin-bottom: 48px;
+  }
+
+  .layer-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #444;
+    margin-bottom: 16px;
+    padding-left: 2px;
+  }
+
+  .nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .node {
+    background: #161616;
+    border: 1px solid #222;
+    border-radius: 10px;
+    padding: 14px 18px;
+    min-width: 180px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    user-select: none;
+  }
+
+  .node:hover { border-color: #333; background: #1c1c1c; }
+
+  .node.selected {
+    border-color: #FF5A1F;
+    background: #1a0f0a;
+    box-shadow: 0 0 0 1px #FF5A1F22;
+  }
+
+  .node.assigned-from {
+    border-color: #2ecc71;
+    background: #0a160e;
+  }
+
+  .node.assigned-to {
+    border-color: #3498db;
+    background: #080f1a;
+  }
+
+  .node-role {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .node-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: #f0f0f0;
+  }
+
+  .node-name input {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #444;
+    color: #f0f0f0;
+    font-size: 15px;
+    font-weight: 500;
+    width: 100%;
+    outline: none;
+    padding: 2px 0;
+  }
+
+  .node-assignment {
+    font-size: 11px;
+    color: #555;
+    margin-top: 8px;
+  }
+
+  .node-assignment span {
+    color: #FF5A1F;
+    font-weight: 500;
+  }
+
+  .role-cold-caller .node-role { color: #e67e22; }
+  .role-junior-setter .node-role { color: #9b59b6; }
+  .role-setter .node-role { color: #3498db; }
+  .role-closer .node-role { color: #2ecc71; }
+  .role-account-manager .node-role { color: #e74c3c; }
+
+  .node-actions {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: none;
+    gap: 4px;
+  }
+
+  .node:hover .node-actions { display: flex; }
+
+  .node-action-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    border: 1px solid #333;
+    background: #111;
+    color: #888;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.1s;
+  }
+
+  .node-action-btn:hover { background: #222; color: #fff; }
+  .node-action-btn.del:hover { border-color: #c0392b; color: #e74c3c; background: #1a0808; }
+
+  .divider {
+    height: 1px;
+    background: #1a1a1a;
+    margin: 0 32px 24px;
+  }
+
+  .info-bar {
+    padding: 12px 32px;
+    background: #0f0f0f;
+    border-top: 1px solid #1a1a1a;
+    font-size: 12px;
+    color: #444;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+
+  .info-bar b { color: #FF5A1F; }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: #141414;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    padding: 28px;
+    width: 420px;
+    max-width: 90vw;
+  }
+
+  .modal h2 { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 12px; color: #777; margin-bottom: 6px; }
+  .form-group input, .form-group select {
+    width: 100%;
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    color: #f0f0f0;
+    padding: 9px 12px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: #FF5A1F; }
+  .form-group select option { background: #1a1a1a; }
+
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+  .connection-hint {
+    background: #111;
+    border: 1px solid #1e1e1e;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 0 32px 24px;
+    font-size: 13px;
+    color: #555;
+  }
+
+  .connection-hint b { color: #f0f0f0; }
+
+  .step { display: inline-block; background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 4px; padding: 2px 8px; font-size: 11px; margin-right: 4px; }
+  .step.active { background: #FF5A1F22; border-color: #FF5A1F; color: #FF5A1F; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Heartbeat – Sales Team</h1>
+  <span id="status-text">Klick auf einen Node um zu starten</span>
+</header>
+
+<div class="toolbar">
+  <button class="btn primary" onclick="openAddModal()">+ Person hinzufügen</button>
+  <button class="btn" onclick="startAssign()" id="assign-btn">🔗 Zuordnung erstellen</button>
+  <button class="btn" onclick="cancelAssign()" id="cancel-btn" style="display:none">✕ Abbrechen</button>
+  <button class="btn" onclick="clearAssignments()">Alle Zuordnungen löschen</button>
+  <button class="btn" onclick="exportData()">💾 Exportieren</button>
+  <button class="btn" onclick="importData()">📂 Importieren</button>
+</div>
+
+<div class="canvas" id="canvas">
+
+  <div id="hint-bar" class="connection-hint" style="display:none">
+    <span class="step active" id="hint-step1">1. Wähle den "VON" Node</span>
+    <span class="step" id="hint-step2">2. Wähle den "ZU" Node</span>
+    — <span id="hint-text">Klick auf den Node der zugeordnet werden soll</span>
+  </div>
+
+  <div class="layer">
+    <div class="layer-label">Cold Caller</div>
+    <div class="nodes" id="layer-cold-caller"></div>
+  </div>
+
+  <div class="layer">
+    <div class="layer-label">Junior Setter</div>
+    <div class="nodes" id="layer-junior-setter"></div>
+  </div>
+
+  <div class="layer">
+    <div class="layer-label">Setter</div>
+    <div class="nodes" id="layer-setter"></div>
+  </div>
+
+  <div class="layer">
+    <div class="layer-label">Closer</div>
+    <div class="nodes" id="layer-closer"></div>
+  </div>
+
+  <div class="layer">
+    <div class="layer-label">Account Manager</div>
+    <div class="nodes" id="layer-account-manager"></div>
+  </div>
+
+</div>
+
+<div class="info-bar" id="info-bar">
+  Wähle einen Node aus um Zuordnungen zu sehen · <b>Heartbeat Organigramm</b>
+</div>
+
+<!-- Add Person Modal -->
+<div class="modal-backdrop" id="add-modal">
+  <div class="modal">
+    <h2>Person hinzufügen</h2>
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" id="add-name" placeholder="z.B. Max Mustermann" />
+    </div>
+    <div class="form-group">
+      <label>Rolle</label>
+      <select id="add-role">
+        <option value="cold-caller">Cold Caller</option>
+        <option value="junior-setter">Junior Setter</option>
+        <option value="setter">Setter</option>
+        <option value="closer">Closer</option>
+        <option value="account-manager">Account Manager</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAddModal()">Abbrechen</button>
+      <button class="btn primary" onclick="addPerson()">Hinzufügen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ROLES = {
+  'cold-caller': 'Cold Caller',
+  'junior-setter': 'Junior Setter',
+  'setter': 'Setter',
+  'closer': 'Closer',
+  'account-manager': 'Account Manager'
+};
+
+let people = [
+  { id: 'cc1', name: 'Cold Caller 1', role: 'cold-caller' },
+  { id: 'cc2', name: 'Cold Caller 2', role: 'cold-caller' },
+  { id: 'js1', name: 'Junior Setter 1', role: 'junior-setter' },
+  { id: 'js2', name: 'Junior Setter 2', role: 'junior-setter' },
+  { id: 'js3', name: 'Junior Setter 3', role: 'junior-setter' },
+  { id: 's1', name: 'Setter 1', role: 'setter' },
+  { id: 's2', name: 'Setter 2', role: 'setter' },
+  { id: 's3', name: 'Setter 3', role: 'setter' },
+  { id: 'cl1', name: 'Closer 1', role: 'closer' },
+  { id: 'cl2', name: 'Closer 2', role: 'closer' },
+  { id: 'am1', name: 'Account Manager', role: 'account-manager' },
+];
+
+// assignments: { fromId: toId }
+let assignments = {};
+
+let assignMode = false;
+let assignFrom = null;
+let selectedNode = null;
+
+function save() {
+  localStorage.setItem('hb-orgchart', JSON.stringify({ people, assignments }));
+}
+
+function load() {
+  const d = localStorage.getItem('hb-orgchart');
+  if (d) {
+    const parsed = JSON.parse(d);
+    people = parsed.people;
+    assignments = parsed.assignments;
+  }
+}
+
+function render() {
+  Object.keys(ROLES).forEach(role => {
+    const container = document.getElementById('layer-' + role);
+    container.innerHTML = '';
+    people.filter(p => p.role === role).forEach(p => {
+      container.appendChild(createNode(p));
+    });
+  });
+  updateInfoBar();
+  save();
+}
+
+function createNode(p) {
+  const div = document.createElement('div');
+  div.className = `node role-${p.role}`;
+  div.dataset.id = p.id;
+
+  if (selectedNode === p.id) div.classList.add('selected');
+
+  // Check assignment state for highlight
+  if (selectedNode) {
+    const assignedTo = assignments[selectedNode];
+    const assignedFromList = Object.entries(assignments).filter(([from, to]) => to === selectedNode).map(([from]) => from);
+    if (assignments[p.id] === selectedNode || assignedTo === p.id) div.classList.add('assigned-to');
+    if (assignedFromList.includes(p.id)) div.classList.add('assigned-from');
+  }
+
+  const assignedToId = assignments[p.id];
+  const assignedToPerson = assignedToId ? people.find(x => x.id === assignedToId) : null;
+  const assignedFromList = Object.entries(assignments).filter(([f, t]) => t === p.id).map(([f]) => people.find(x => x.id === f)).filter(Boolean);
+
+  div.innerHTML = `
+    <div class="node-role">${ROLES[p.role]}</div>
+    <div class="node-name" id="name-display-${p.id}">${p.name}</div>
+    ${assignedToPerson ? `<div class="node-assignment">→ <span>${assignedToPerson.name}</span></div>` : ''}
+    ${assignedFromList.length > 0 ? `<div class="node-assignment" style="color:#555">← ${assignedFromList.map(x=>`<span style="color:#9b59b6">${x.name}</span>`).join(', ')}</div>` : ''}
+    <div class="node-actions">
+      <div class="node-action-btn" onclick="event.stopPropagation(); editName('${p.id}')" title="Umbenennen">✏️</div>
+      <div class="node-action-btn del" onclick="event.stopPropagation(); deletePerson('${p.id}')" title="Löschen">✕</div>
+    </div>
+  `;
+
+  div.addEventListener('click', () => handleNodeClick(p.id));
+  return div;
+}
+
+function handleNodeClick(id) {
+  if (assignMode) {
+    if (!assignFrom) {
+      assignFrom = id;
+      selectedNode = id;
+      document.getElementById('hint-step1').classList.remove('active');
+      document.getElementById('hint-step2').classList.add('active');
+      document.getElementById('hint-text').textContent = 'Jetzt den Ziel-Node anklicken';
+      render();
+    } else {
+      if (id !== assignFrom) {
+        assignments[assignFrom] = id;
+      }
+      cancelAssign();
+    }
+    return;
+  }
+
+  selectedNode = selectedNode === id ? null : id;
+  render();
+}
+
+function startAssign() {
+  assignMode = true;
+  assignFrom = null;
+  document.getElementById('assign-btn').style.display = 'none';
+  document.getElementById('cancel-btn').style.display = 'inline-block';
+  document.getElementById('hint-bar').style.display = 'block';
+  document.getElementById('status-text').textContent = 'Zuordnungsmodus aktiv';
+  document.getElementById('hint-step1').classList.add('active');
+  document.getElementById('hint-step2').classList.remove('active');
+}
+
+function cancelAssign() {
+  assignMode = false;
+  assignFrom = null;
+  document.getElementById('assign-btn').style.display = 'inline-block';
+  document.getElementById('cancel-btn').style.display = 'none';
+  document.getElementById('hint-bar').style.display = 'none';
+  document.getElementById('status-text').textContent = 'Klick auf einen Node um zu starten';
+  render();
+}
+
+function clearAssignments() {
+  if (confirm('Alle Zuordnungen wirklich löschen?')) {
+    assignments = {};
+    render();
+  }
+}
+
+function editName(id) {
+  const person = people.find(p => p.id === id);
+  if (!person) return;
+  const display = document.getElementById('name-display-' + id);
+  display.innerHTML = `<input type="text" value="${person.name}" onblur="saveName('${id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" autofocus />`;
+  display.querySelector('input').focus();
+}
+
+function saveName(id, val) {
+  const person = people.find(p => p.id === id);
+  if (person && val.trim()) person.name = val.trim();
+  render();
+}
+
+function deletePerson(id) {
+  people = people.filter(p => p.id !== id);
+  delete assignments[id];
+  Object.keys(assignments).forEach(k => { if (assignments[k] === id) delete assignments[k]; });
+  if (selectedNode === id) selectedNode = null;
+  render();
+}
+
+function openAddModal() {
+  document.getElementById('add-modal').classList.add('open');
+  document.getElementById('add-name').focus();
+}
+
+function closeAddModal() {
+  document.getElementById('add-modal').classList.remove('open');
+  document.getElementById('add-name').value = '';
+}
+
+function addPerson() {
+  const name = document.getElementById('add-name').value.trim();
+  const role = document.getElementById('add-role').value;
+  if (!name) { document.getElementById('add-name').focus(); return; }
+  const id = role.charAt(0) + Date.now();
+  people.push({ id, name, role });
+  closeAddModal();
+  render();
+}
+
+function updateInfoBar() {
+  if (selectedNode) {
+    const p = people.find(x => x.id === selectedNode);
+    if (!p) return;
+    const to = assignments[selectedNode] ? people.find(x => x.id === assignments[selectedNode]) : null;
+    const from = Object.entries(assignments).filter(([f, t]) => t === selectedNode).map(([f]) => people.find(x => x.id === f)).filter(Boolean);
+    let txt = `<b>${p.name}</b> (${ROLES[p.role]})`;
+    if (to) txt += ` · Zugeordnet zu: <b>${to.name}</b>`;
+    if (from.length) txt += ` · Empfängt von: <b>${from.map(x=>x.name).join(', ')}</b>`;
+    document.getElementById('info-bar').innerHTML = txt;
+  } else {
+    document.getElementById('info-bar').innerHTML = `${people.length} Personen · <b>Heartbeat Organigramm</b> · Klick auf Node für Details`;
+  }
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ people, assignments }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'heartbeat-orgchart.json';
+  a.click();
+}
+
+function importData() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        people = d.people;
+        assignments = d.assignments;
+        render();
+      } catch { alert('Ungültige Datei'); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+// Close modal on backdrop click
+document.getElementById('add-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeAddModal();
+});
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { cancelAssign(); closeAddModal(); }
+  if (e.key === 'n' && !e.target.matches('input')) openAddModal();
+});
+
+load();
+render();
+</script>
+</body>
+</html>
